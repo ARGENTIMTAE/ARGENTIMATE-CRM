@@ -248,6 +248,38 @@ header.top{position:relative}
 .cald i{font-style:normal;font-size:11px;font-weight:700;color:var(--card);background:var(--azul);border-radius:9px;min-width:17px;line-height:17px;text-align:center}
 .cald.hoy{border-color:var(--azul)}
 .cald.sel{background:var(--azul-2);border-color:var(--azul)}
+/* Calendario de contenido */
+.cald .mk{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;max-width:100%}
+.mk s,.leg s{display:block;width:8px;height:8px;border-radius:2px;border:1.5px solid var(--azul);background:var(--card)}
+.mk s.h,.leg s.h{width:6px;height:11px}
+.mk s.pr,.leg s.pr{background:var(--azul)}
+.mk s.pu,.leg s.pu{background:var(--ok);border-color:var(--ok)}
+.mk em{font-style:normal;font-size:10px;font-weight:700;color:var(--azul);line-height:10px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted)}
+.leg span{display:inline-flex;align-items:center;gap:5px}
+.hoyb{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;border:0;border-radius:14px;padding:12px 14px;background:var(--azul);color:var(--card)}
+.hoyb span{font-size:13.5px;opacity:.9;overflow-wrap:anywhere}
+.primary.alt{background:var(--card);color:var(--azul);border:1.5px solid var(--azul)}
+.ptit{font-size:17px}.ptit::first-letter{text-transform:uppercase}
+.li.pc{justify-content:flex-start;cursor:pointer}
+.li.pc .m{flex:1}
+.pth{flex:none;width:46px;height:46px;border-radius:10px;background:var(--azul-2) center/cover no-repeat;color:var(--azul);display:grid;place-items:center}
+.pth.h{width:32px;height:54px}
+.pth.big{width:72px;height:72px}.pth.big.h{width:48px;height:82px}
+.pest{border:0;cursor:pointer;padding:5px 9px;font-size:12px}
+.pord{display:flex;flex:none}.pord .ghost{font-size:17px;padding:6px 8px}
+.zipb{display:flex;gap:12px;align-items:flex-start;border:1px dashed var(--line);border-radius:12px;padding:12px;background:var(--bg)}
+.zipb .m{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.zipb .m b{overflow-wrap:anywhere}
+.secondary[disabled]{opacity:.5}
+.stor{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 6px}
+.stor button{flex:none;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.stor i{width:60px;height:60px;border-radius:50%;background:var(--azul-2) center/cover;display:grid;place-items:center;color:var(--azul);box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--azul)}
+.fgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;border-radius:12px;overflow:hidden}
+.fgrid button{aspect-ratio:1;border:0;background:var(--azul-2) center/cover;position:relative;padding:8px;display:flex;align-items:flex-end;text-align:left;font-size:12px;color:var(--azul);font-weight:600;overflow:hidden}
+.fgrid button span{overflow-wrap:anywhere}
+.fgrid button em{position:absolute;top:5px;left:5px;font-style:normal;font-size:11px;font-weight:600;background:rgba(0,0,0,.55);color:#fff;border-radius:6px;padding:1px 6px}
+.fgrid button.fut::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--azul)}
 .sw{position:relative;width:44px;height:26px;flex:none}
 .sw input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer;z-index:1}
 .sw span{position:absolute;inset:0;border-radius:13px;background:var(--line);transition:background .15s}
@@ -2312,7 +2344,8 @@ const PUB_ESTADOS=["Idea","Preparada","Publicada"];
 const CAMP_TIPOS=["Campaña","Promoción"];
 let publicaciones=[], campanas=[], seguidores=[], mkCfg={presupuesto:0};
 let mkV="Calendario", mkDia="", pubD=null, campD=null, segD={red:"Instagram",cantidad:"",fecha:""}, mkPres=false;
-const blankPub=f=>({fecha:f||today(),red:"Instagram",titulo:"",estado:"Idea",campana:"",notas:""});
+let mkFiltro="Todo", puSubiendo="", puZipNuevo=null;
+const blankPub=(f,tipo)=>({fecha:f||today(),hora:"",tipo:tipo||"post",red:"Instagram",titulo:"",estado:"Idea",campana:"",notas:""});
 const blankCamp=()=>({nombre:"",tipo:"Campaña",canal:"Instagram",inicio:today(),fin:"",presupuesto:"",gasto:"",cupon:"",notas:""});
 function initMk(){
   db.collection("publicaciones").orderBy("fecha").onSnapshot(s=>{publicaciones=s.docs.map(d=>({id:d.id,...d.data()}));renderAll()},()=>{});
@@ -2325,21 +2358,120 @@ function campStats(c){
   return {n:vs.length,ing,g,roas:g?ing/g:null,roi:g?Math.round((ing-g)/g*100):null,cpa:g&&vs.length?g/vs.length:null};
 }
 const publicidadMes=ym=>movs.filter(m=>m.tipo==="egreso"&&m.categoria==="Publicidad"&&(m.fecha||"").startsWith(ym)).reduce((a,m)=>a+(+m.monto||0),0);
+
+/* ---------- Calendario de contenido ----------
+   Cada publicación es un post o una historia. El ZIP con las piezas se guarda partido en la
+   colección "pub_zip" (Firestore no acepta documentos de más de 1 MB) y en la publicación queda
+   solo su nombre, su peso y una portada chica para verla en el calendario y en el feed. */
+const PU_MAX=15*1024*1024, PU_PARTE=600*1024;
+const puTipo=p=>p.tipo==="historia"?"historia":"post";
+const puNombreTipo=p=>puTipo(p)==="historia"?"Historia":"Post";
+const puOrden=(a,b)=>(a.fecha||"").localeCompare(b.fecha||"")||(+a.orden||0)-(+b.orden||0)||(a.hora||"").localeCompare(b.hora||"");
+const puFiltra=p=>mkFiltro==="Todo"||(mkFiltro==="Posts"?puTipo(p)==="post":puTipo(p)==="historia");
+const puDia=f=>publicaciones.filter(p=>p.fecha===f).sort(puOrden);
+const puPeso=b=>b>=1048576?(b/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(b/1024))+" KB";
+const puIcono=t=>t==="historia"?`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2.5"/></svg>`:`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9.5" cy="9.5" r="1.5"/><path d="M20 15l-4.5-4.5L6 20"/></svg>`;
+const puThumb=(p,cls="")=>`<span class="pth ${puTipo(p)==="historia"?"h":""} ${cls}" style="${p.portada?`background-image:url('${esc(p.portada)}')`:""}">${p.portada?"":puIcono(puTipo(p))}</span>`;
+const puEstadoCls=e=>e==="Publicada"?"ok":e==="Preparada"?"warn":"";
+const diaLargo=f=>new Date(f+"T12:00").toLocaleDateString("es-AR",{weekday:"long",day:"numeric",month:"long"});
+
+function puFila(p,conOrden){
+  return `<div class="li pc" data-pe="${p.id}" role="button" tabindex="0">${puThumb(p)}
+    <div class="m"><b>${esc(p.titulo)}</b><small>${puNombreTipo(p)}${p.hora?" · "+esc(p.hora):""} · ${esc(p.red||"Instagram")}${conOrden?"":" · "+esc(fechaCorta(p.fecha))}${p.zip?" · ZIP":""}</small></div>
+    ${conOrden?`<span class="pord"><button class="ghost" data-pup="${p.id}" aria-label="Subir">↑</button><button class="ghost" data-pdn="${p.id}" aria-label="Bajar">↓</button></span>`:""}
+    <button class="pill pest ${puEstadoCls(p.estado)}" data-pest="${p.id}" title="Tocá para cambiar el estado">${esc(p.estado||"Idea")}</button></div>`;
+}
 function vistaCalendario(){
   const [y,m]=month.split("-").map(Number),first=new Date(y,m-1,1),pad=(first.getDay()+6)%7,dias=+lastDay(month).slice(8),h=today();
-  const delMes=publicaciones.filter(p=>(p.fecha||"").startsWith(month));
-  const list=(mkDia&&mkDia.startsWith(month)?delMes.filter(p=>p.fecha===mkDia):delMes);
+  const delMes=publicaciones.filter(p=>(p.fecha||"").startsWith(month)).filter(puFiltra).sort(puOrden);
+  const diaSel=mkDia&&mkDia.startsWith(month)?mkDia:"";
+  const list=diaSel?delMes.filter(p=>p.fecha===diaSel):delMes;
+  const hoyPend=publicaciones.filter(p=>p.fecha===h&&p.estado!=="Publicada");
+  const nP=delMes.filter(p=>puTipo(p)==="post").length,nH=delMes.length-nP,nOk=delMes.filter(p=>p.estado==="Publicada").length;
+  const marcas=ps=>ps.slice(0,6).map(p=>`<s class="${puTipo(p)==="historia"?"h":""} ${p.estado==="Publicada"?"pu":p.estado==="Preparada"?"pr":""}"></s>`).join("")+(ps.length>6?"<em>+</em>":"");
   const d=pubD;
-  return `<div class="card"><div class="cal" role="grid" aria-label="Calendario">${["L","M","M","J","V","S","D"].map(x=>`<span class="calh">${x}</span>`).join("")}${"<span></span>".repeat(pad)}${Array.from({length:dias},(_,i)=>{const f=month+"-"+String(i+1).padStart(2,"0"),ps=delMes.filter(p=>p.fecha===f);return `<button class="cald ${f===h?"hoy":""} ${f===mkDia?"sel":""}" data-dia="${f}" aria-label="${f}, ${ps.length} publicaciones"><b>${i+1}</b>${ps.length?`<i>${ps.length}</i>`:""}</button>`}).join("")}</div>
-    <div class="hint">${delMes.length} publicacion${delMes.length===1?"":"es"} este mes · ${delMes.filter(p=>p.estado==="Publicada").length} publicada${delMes.filter(p=>p.estado==="Publicada").length===1?"":"s"}</div></div>
-  ${d?`<div class="card"><h2>${d.id?"Editar publicación":"Nueva publicación"}</h2><label class="f">Título o idea<input data-pu="titulo" value="${esc(d.titulo)}"></label>
-    <div class="two"><label class="f">Fecha<input data-pu="fecha" type="date" value="${esc(d.fecha)}"></label><label class="f">Red<select data-pu="red">${selOpts(REDES,d.red)}</select></label></div>
-    <div class="two"><label class="f">Estado<select data-pu="estado">${selOpts(PUB_ESTADOS,d.estado)}</select></label><label class="f">Campaña<select data-pu="campana"><option value="">Sin campaña</option>${campanas.map(c=>`<option value="${c.id}" ${d.campana===c.id?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select></label></div>
-    <label class="f">Notas<textarea data-pu="notas" rows="2">${esc(d.notas)}</textarea></label>
-    <div class="row"><button class="secondary" id="puSave">Guardar</button><button class="ghost" id="puCancel">Cancelar</button>${d.id?`<span style="flex:1"></span><button class="ghost danger" id="puDel">${delArm==="u"+d.id?"Tocá de nuevo para borrar":"Borrar"}</button>`:""}</div></div>`
-  :`<button class="primary" id="puNew">+ Nueva publicación</button>`}
-  ${list.length?`<div class="list">${list.map(p=>`<div class="li" data-pe="${p.id}" role="button" tabindex="0"><div class="m"><b>${esc(p.titulo)}</b><small>${esc(fechaCorta(p.fecha))} · ${esc(p.red)}</small></div><span class="pill ${p.estado==="Publicada"?"ok":p.estado==="Preparada"?"warn":""}">${esc(p.estado)}</span></div>`).join("")}</div>`:`<div class="empty">Sin publicaciones ${mkDia?"ese día":"este mes"}.</div>`}`;
+  return `${hoyPend.length?`<button class="hoyb" data-dia="${h}"><b>Hoy toca publicar</b><span>${hoyPend.map(p=>esc(p.titulo)).join(" · ")}</span></button>`:""}
+  <div class="chips">${["Todo","Posts","Historias"].map(c=>`<button class="chip" data-mkf="${c}" aria-pressed="${mkFiltro===c}">${c}</button>`).join("")}</div>
+  <div class="card"><div class="cal" role="grid" aria-label="Calendario de contenido">${["L","M","M","J","V","S","D"].map(x=>`<span class="calh">${x}</span>`).join("")}${"<span></span>".repeat(pad)}${Array.from({length:dias},(_,i)=>{const f=month+"-"+String(i+1).padStart(2,"0"),ps=delMes.filter(p=>p.fecha===f);return `<button class="cald ${f===h?"hoy":""} ${f===diaSel?"sel":""}" data-dia="${f}" aria-label="${f}, ${ps.length} publicaciones"><b>${i+1}</b><span class="mk">${marcas(ps)}</span></button>`}).join("")}</div>
+    <div class="leg"><span><s></s>Post</span><span><s class="h"></s>Historia</span><span><s class="pr"></s>Preparada</span><span><s class="pu"></s>Publicada</span></div>
+    <div class="hint">${nP} post${nP===1?"":"s"} · ${nH} historia${nH===1?"":"s"} este mes · ${nOk} publicada${nOk===1?"":"s"}</div></div>
+  ${d?vistaEditorPub(d):`<div class="two"><button class="primary" data-pnew="post">+ Post</button><button class="primary alt" data-pnew="historia">+ Historia</button></div>`}
+  <div class="row" style="justify-content:space-between"><h2 class="ptit">${diaSel?esc(diaLargo(diaSel)):"Todo el mes"}</h2>${diaSel?`<button class="ghost" data-dia="${diaSel}">Ver todo el mes</button>`:""}</div>
+  ${list.length?`<div class="list">${list.map(p=>puFila(p,!!diaSel&&list.length>1)).join("")}</div>`:`<div class="empty">${diaSel?"Nada para este día. Tocá + Post o + Historia.":"Sin publicaciones este mes. Elegí un día en el calendario y agregá un post o una historia."}</div>`}`;
 }
+function vistaEditorPub(d){
+  const z=d.zip;
+  return `<div class="card"><div class="row" style="justify-content:space-between"><h2>${d.id?"Editar":"Nuevo"} ${d.tipo==="historia"?"historia":"post"}</h2><div class="chips">${[["post","Post"],["historia","Historia"]].map(([k,n])=>`<button class="chip" data-ptipo="${k}" aria-pressed="${(d.tipo||"post")===k}">${n}</button>`).join("")}</div></div>
+    <label class="f">Título o idea<input data-pu="titulo" value="${esc(d.titulo)}" placeholder="Ej: Mate imperial grabado"></label>
+    <div class="two"><label class="f">Fecha<input data-pu="fecha" type="date" value="${esc(d.fecha)}"></label><label class="f">Hora<input data-pu="hora" type="time" value="${esc(d.hora)}"></label></div>
+    <div class="two"><label class="f">Estado<select data-pu="estado">${selOpts(PUB_ESTADOS,d.estado)}</select></label><label class="f">Red<select data-pu="red">${selOpts(REDES,d.red)}</select></label></div>
+    <label class="f">Campaña<select data-pu="campana"><option value="">Sin campaña</option>${campanas.map(c=>`<option value="${c.id}" ${d.campana===c.id?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select></label>
+    <label class="f">Copy / texto<textarea data-pu="notas" rows="4" placeholder="Texto, hashtags, link…">${esc(d.notas)}</textarea></label>
+    ${d.notas?`<button class="ghost" id="puCopy" style="align-self:flex-start">Copiar texto</button>`:""}
+    <div class="zipb">${puThumb(d,"big")}<div class="m">${z?`<b>${esc(z.nombre)}</b><small class="hint">${puPeso(z.tam)} · ${(z.archivos||[]).length} archivo${(z.archivos||[]).length===1?"":"s"}${z.archivos&&z.archivos.length?": "+esc(z.archivos.slice(0,4).join(", "))+(z.archivos.length>4?"…":""):""}</small>`:`<b>Archivos del ${d.tipo==="historia"?"historia":"post"}</b><small class="hint">Subí el ZIP o elegí las fotos y videos: se arma el ZIP solo.</small>`}
+      ${puSubiendo?`<small class="hint"><b>${esc(puSubiendo)}</b></small>`:`<div class="row">${z?`<button class="secondary" id="puZipDl">Descargar ZIP</button>`:""}<label class="secondary" for="puZipIn">${z?"Cambiar":"Subir ZIP o fotos"}</label>${z?`<button class="ghost danger" id="puZipX">Quitar</button>`:""}</div>`}
+      <input type="file" id="puZipIn" accept=".zip,application/zip,image/*,video/*" multiple hidden></div></div>
+    <div class="row"><button class="secondary" id="puSave" ${puSubiendo?"disabled":""}>Guardar</button><button class="ghost" id="puCancel">Cancelar</button>${d.id?`<button class="ghost" id="puDup">Duplicar</button><span style="flex:1"></span><button class="ghost danger" id="puDel">${delArm==="u"+d.id?"Tocá de nuevo para borrar":"Borrar"}</button>`:""}</div></div>`;
+}
+function vistaFeed(){
+  const h=today();
+  const posts=publicaciones.filter(p=>puTipo(p)==="post"&&p.fecha&&(p.red||"Instagram")==="Instagram").sort((a,b)=>puOrden(b,a));
+  const hist=publicaciones.filter(p=>puTipo(p)==="historia"&&p.fecha>=h).sort(puOrden).slice(0,15);
+  return `<div class="card"><h2>Próximas historias</h2>${hist.length?`<div class="stor">${hist.map(p=>`<button data-pfe="${p.id}"><i style="${p.portada?`background-image:url('${esc(p.portada)}')`:""}">${p.portada?"":puIcono("historia")}</i>${esc(fechaCorta(p.fecha))}</button>`).join("")}</div>`:`<div class="hint">No hay historias cargadas para los próximos días.</div>`}</div>
+  <div class="card"><h2>Así queda tu perfil</h2><div class="hint">Posts de Instagram, lo más nuevo arriba a la izquierda. Tocá uno para editarlo.</div>
+  ${posts.length?`<div class="fgrid">${posts.map(p=>`<button data-pfe="${p.id}" style="${p.portada?`background-image:url('${esc(p.portada)}')`:""}" class="${p.fecha>h?"fut":""}"><em>${esc(fechaCorta(p.fecha))}</em>${p.portada?"":`<span>${esc(p.titulo)}</span>`}</button>`).join("")}</div>`:`<div class="empty">Todavía no hay posts de Instagram con fecha.</div>`}</div>`;
+}
+
+/* ZIP: se lee con JSZip, que se carga solo cuando hace falta. */
+let puJsz=null;
+function puCargarZip(){return puJsz||(puJsz=new Promise((ok,no)=>{if(window.JSZip)return ok(window.JSZip);const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";s.onload=()=>ok(window.JSZip);s.onerror=()=>{puJsz=null;no(new Error("jszip"))};document.head.appendChild(s)}))}
+const PU_MIME={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+async function puPortada(blob){
+  try{const bmp=await createImageBitmap(blob);const k=Math.min(1,480/Math.max(bmp.width,bmp.height)),c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(bmp.width*k));c.height=Math.max(1,Math.round(bmp.height*k));c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);bmp.close?.();
+    return c.toDataURL("image/jpeg",.7)}catch(_){return ""}
+}
+function puB64(u8){let s="";for(let i=0;i<u8.length;i+=32768)s+=String.fromCharCode.apply(null,u8.subarray(i,i+32768));return btoa(s)}
+async function puBorrarZip(z){if(!z||!z.key)return;for(let i=0;i<(z.partes||0);i++){try{await db.doc("pub_zip/"+z.key+"_"+i).delete()}catch(_){}}}
+async function puSubirArchivos(files){
+  if(!db||!canWrite){toast("No tenés permiso para subir archivos");return}
+  if(!files.length||!pubD)return;
+  const d=pubD;puSubiendo="Preparando archivos…";renderMarketing();
+  try{
+    const JSZip=await puCargarZip();let blob,nombre,zip;
+    const unZip=files.length===1&&/\.zip$/i.test(files[0].name);
+    if(unZip){blob=files[0];nombre=files[0].name;zip=await JSZip.loadAsync(blob)}
+    else{zip=new JSZip();for(const f of files)zip.file(f.name,f);blob=await zip.generateAsync({type:"blob"});nombre=(norm(d.titulo).replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||(d.tipo==="historia"?"historia":"post"))+".zip"}
+    if(blob.size>PU_MAX){toast(`Pesa ${puPeso(blob.size)}. El máximo es 15 MB: achicá las fotos o los videos.`);return}
+    const archivos=Object.values(zip.files).filter(e=>!e.dir&&!/(^|\/)(__MACOSX|\.)/.test(e.name)).map(e=>e.name.split("/").pop()).sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
+    let portada="";const img=archivos.find(n=>PU_MIME[(n.split(".").pop()||"").toLowerCase()]);
+    if(img){const e=Object.values(zip.files).find(x=>!x.dir&&x.name.split("/").pop()===img);if(e)portada=await puPortada(new Blob([await e.async("arraybuffer")],{type:PU_MIME[img.split(".").pop().toLowerCase()]}))}
+    const u8=new Uint8Array(await blob.arrayBuffer()),partes=Math.ceil(u8.length/PU_PARTE),key="z"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    for(let i=0;i<partes;i++){puSubiendo=`Subiendo ${i+1} de ${partes}…`;renderMarketing();await db.doc("pub_zip/"+key+"_"+i).set({key,i,data:puB64(u8.subarray(i*PU_PARTE,(i+1)*PU_PARTE))})}
+    if(puZipNuevo&&puZipNuevo!==d.zipOriginal)await puBorrarZip(puZipNuevo);
+    d.zip={key,nombre,tam:blob.size,partes,archivos:archivos.slice(0,60)};puZipNuevo=d.zip;if(portada)d.portada=portada;
+    toast("Archivos listos. Tocá Guardar.");
+  }catch(e){console.error(e);toast(e&&e.message==="jszip"?"Se necesita internet para leer el ZIP":"No se pudo leer el archivo. ¿Es un ZIP?")}
+  finally{puSubiendo="";if(pubD===d)renderMarketing()}
+}
+async function puBajarZip(z,titulo){
+  if(!z)return;toast("Armando el ZIP…");
+  try{const snaps=await Promise.all(Array.from({length:z.partes},(_,i)=>db.doc("pub_zip/"+z.key+"_"+i).get()));
+    if(snaps.some(s=>!s.exists)){toast("El ZIP todavía se está subiendo desde otro dispositivo");return}
+    const bufs=snaps.map(s=>{const bin=atob(s.data().data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u});
+    const blob=new Blob(bufs,{type:"application/zip"}),file=new File([blob],z.nombre||"post.zip",{type:"application/zip"});
+    if(navigator.canShare&&matchMedia("(pointer:coarse)").matches&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:titulo||z.nombre});return}catch(e){if(e&&e.name==="AbortError")return}}
+    if(downloads)await downloads.save({filename:z.nombre||"post.zip",data:blob});else toast("No se puede descargar desde acá");
+  }catch(e){console.error(e);toast("No se pudo bajar el ZIP. Revisá la conexión.")}
+}
+async function puReordenar(id,dir){
+  const p=publicaciones.find(x=>x.id===id);if(!p)return;const l=puDia(p.fecha),i=l.findIndex(x=>x.id===id),j=i+dir;if(j<0||j>=l.length)return;
+  [l[i],l[j]]=[l[j],l[i]];for(let k=0;k<l.length;k++){const o=(k+1)*10;if(+l[k].orden!==o){l[k].orden=o;await guard(()=>db.doc("publicaciones/"+l[k].id).update({orden:o}))}}
+  renderMarketing();
+}
+function puAbrir(id){const x=publicaciones.find(p=>p.id===id);if(!x)return;const{creado,...p}=x;pubD={...blankPub(),...p,tipo:puTipo(p),zipOriginal:p.zip||null};puZipNuevo=null;delArm=null}
+async function puCerrarSinGuardar(){if(puZipNuevo&&pubD&&puZipNuevo!==pubD.zipOriginal)puBorrarZip(puZipNuevo);puZipNuevo=null;pubD=null}
+
 function vistaCampanas(){
   const ym=month,pub=publicidadMes(ym),pres=+mkCfg.presupuesto||0,d=campD;
   return `<div class="card"><div class="row" style="justify-content:space-between"><h2>Presupuesto publicitario de ${esc(mesTxt(ym))}</h2><button class="ghost" id="mkPE">${mkPres?"Cancelar":"Editar"}</button></div>
@@ -2365,22 +2497,38 @@ function vistaSeguidores(){
   ${redes.length?`<div class="list">${redes.map(fila).join("")}</div>`:`<div class="empty">Anotá tus seguidores cada tanto para ver cómo crecen.</div>`}`;
 }
 function renderMarketing(){
-  const V={"Calendario":vistaCalendario,"Campañas":vistaCampanas,"Seguidores":vistaSeguidores};
+  const V={"Calendario":vistaCalendario,"Feed":vistaFeed,"Campañas":vistaCampanas,"Seguidores":vistaSeguidores};
   $("#v-marketing").innerHTML=`<div class="chips">${Object.keys(V).map(c=>`<button class="chip" data-mkv="${c}" aria-pressed="${mkV===c}">${c}</button>`).join("")}</div>${V[mkV]()}`;
 }
 const vm=$("#v-marketing");
 vm.addEventListener("input",e=>{const t=e.target,d=t.dataset;if(d.pu)pubD[d.pu]=t.value;if(d.cm)campD[d.cm]=t.value;if(d.cn)campD[d.cn]=t.value.replace(/\D/g,"");if(t.id==="sgC")segD.cantidad=t.value.replace(/\D/g,"");if(t.id==="sgF")segD.fecha=t.value});
-vm.addEventListener("change",e=>{const t=e.target,d=t.dataset;if(d.pu)pubD[d.pu]=t.value;if(d.cm)campD[d.cm]=t.value;if(t.id==="sgR")segD.red=t.value});
+vm.addEventListener("change",e=>{const t=e.target,d=t.dataset;if(d.pu)pubD[d.pu]=t.value;if(d.cm)campD[d.cm]=t.value;if(t.id==="sgR")segD.red=t.value;
+  if(t.id==="puZipIn"){const fs=[...(t.files||[])];t.value="";puSubirArchivos(fs)}});
 vm.addEventListener("click",async e=>{
-  const pe=e.target.closest("[data-pe]");if(pe){const{creado,...p}=publicaciones.find(x=>x.id===pe.dataset.pe);pubD={...blankPub(),...p};delArm=null;renderMarketing();window.scrollTo({top:0});return}
-  const b=e.target.closest("button");if(!b)return;const d=b.dataset;
+  const b0=e.target.closest("button");
+  const pe=e.target.closest("[data-pe]");if(pe&&!(b0&&pe.contains(b0)&&b0!==pe)){await puCerrarSinGuardar();puAbrir(pe.dataset.pe);renderMarketing();window.scrollTo({top:0});return}
+  const b=b0;if(!b)return;const d=b.dataset;
   if(d.mkv){mkV=d.mkv;delArm=null;renderAll()}
-  else if(d.dia){mkDia=mkDia===d.dia?"":d.dia;if(pubD&&!pubD.id&&mkDia)pubD.fecha=mkDia;renderMarketing()}
-  else if(b.id==="puNew"){pubD=blankPub(mkDia);renderMarketing()}
-  else if(b.id==="puCancel"){pubD=null;renderMarketing()}
-  else if(b.id==="puSave"){const{id,...x}=pubD;if(!x.titulo.trim()){toast("Falta el título");return}if(!x.fecha){toast("Falta la fecha");return}
-    const data={...x,titulo:x.titulo.trim()},ok=id?await guard(()=>db.doc("publicaciones/"+id).update(data),"Publicación guardada"):await guard(()=>db.collection("publicaciones").add({...data,creado:Date.now()}),"Publicación agregada");if(ok){month=data.fecha.slice(0,7);pubD=null;renderAll()}}
-  else if(b.id==="puDel"){const id=pubD.id;if(delArm!=="u"+id){delArm="u"+id;renderMarketing();return}delArm=null;pubD=null;guard(()=>db.doc("publicaciones/"+id).delete(),"Publicación borrada")}
+  else if(d.mkf){mkFiltro=d.mkf;renderMarketing()}
+  else if(d.dia){mkDia=mkDia===d.dia&&!b.classList.contains("hoyb")?"":d.dia;month=d.dia.slice(0,7);if(pubD&&!pubD.id&&mkDia)pubD.fecha=mkDia;renderAll()}
+  else if(d.pnew){await puCerrarSinGuardar();pubD=blankPub(mkDia&&mkDia.startsWith(month)?mkDia:(today().startsWith(month)?today():month+"-01"),d.pnew);renderMarketing()}
+  else if(d.ptipo){pubD.tipo=d.ptipo;renderMarketing()}
+  else if(d.pest){const p=publicaciones.find(x=>x.id===d.pest);if(!p)return;const n=PUB_ESTADOS[(PUB_ESTADOS.indexOf(p.estado)+1)%PUB_ESTADOS.length];guard(()=>db.doc("publicaciones/"+p.id).update({estado:n}),n==="Publicada"?"¡Publicada!":"Ahora: "+n)}
+  else if(d.pup)puReordenar(d.pup,-1);
+  else if(d.pdn)puReordenar(d.pdn,1);
+  else if(d.pfe){const p=publicaciones.find(x=>x.id===d.pfe);if(!p)return;await puCerrarSinGuardar();puAbrir(p.id);mkV="Calendario";month=p.fecha.slice(0,7);mkDia=p.fecha;renderAll();window.scrollTo({top:0})}
+  else if(b.id==="puCancel"){await puCerrarSinGuardar();renderMarketing()}
+  else if(b.id==="puCopy"){navigator.clipboard.writeText(pubD.notas||"").then(()=>toast("Texto copiado"),()=>toast("No se pudo copiar"))}
+  else if(b.id==="puZipDl")puBajarZip(pubD.zip,pubD.titulo);
+  else if(b.id==="puZipX"){if(puZipNuevo&&puZipNuevo!==pubD.zipOriginal){puBorrarZip(puZipNuevo);puZipNuevo=null}pubD.zip=null;pubD.portada="";renderMarketing()}
+  else if(b.id==="puDup"){const{id,creado,zip,zipOriginal,...x}=pubD;pubD={...x,estado:"Idea",titulo:x.titulo+" (copia)",zipOriginal:null};puZipNuevo=null;toast("Copia lista: cambiá lo que quieras y guardá");renderMarketing()}
+  else if(b.id==="puSave"){const{id,zipOriginal,...x}=pubD;if(!x.titulo.trim()){toast("Falta el título");return}if(!x.fecha){toast("Falta la fecha");return}
+    const data={...x,titulo:x.titulo.trim(),zip:x.zip||null,portada:x.portada||""};
+    if(!id||publicaciones.find(p=>p.id===id)?.fecha!==data.fecha){const l=puDia(data.fecha).filter(p=>p.id!==id);data.orden=l.length?(+l[l.length-1].orden||l.length*10)+10:10}
+    const ok=id?await guard(()=>db.doc("publicaciones/"+id).update(data),"Guardado"):await guard(()=>db.collection("publicaciones").add({...data,creado:Date.now()}),"Agregado al calendario");
+    if(ok){if(zipOriginal&&(!data.zip||data.zip.key!==zipOriginal.key))puBorrarZip(zipOriginal);puZipNuevo=null;month=data.fecha.slice(0,7);mkDia=data.fecha;pubD=null;renderAll()}}
+  else if(b.id==="puDel"){const id=pubD.id;if(delArm!=="u"+id){delArm="u"+id;renderMarketing();return}delArm=null;const z=pubD.zipOriginal,zn=puZipNuevo;pubD=null;puZipNuevo=null;
+    if(await guard(()=>db.doc("publicaciones/"+id).delete(),"Borrado")){puBorrarZip(z);if(zn&&zn!==z)puBorrarZip(zn)}}
   else if(b.id==="mkPE"){mkPres=!mkPres;renderMarketing()}
   else if(b.id==="mkPS"){const n=+$("#mkP").value.replace(/\D/g,"")||0;if(await guard(()=>db.doc("config/marketing").set({presupuesto:n}),"Presupuesto guardado")){mkPres=false;renderMarketing()}}
   else if(b.id==="cmNew"){campD=blankCamp();renderMarketing()}
@@ -2977,7 +3125,7 @@ function renderAll(){renderSummary();
   if(tab==="productos"&&!vp.contains(document.activeElement)||tab==="productos"&&!document.activeElement.matches("input,textarea"))renderProductos();
   if(tab==="caja"&&!(vc.contains(document.activeElement)&&document.activeElement.matches("input,textarea,select")))renderCaja();
   if(tab==="borradores"&&!(vb.contains(document.activeElement)&&document.activeElement.matches("input,textarea,select")))renderBorradores();
-  document.querySelector(".monthnav").style.display=((tab==="ventas"&&!vAll)||tab==="caja"||tab==="finanzas"||(tab==="marketing"&&mkV!=="Seguidores")||(tab==="automatizaciones"&&auV==="Reporte"))?"":"none";
+  document.querySelector(".monthnav").style.display=((tab==="ventas"&&!vAll)||tab==="caja"||tab==="finanzas"||(tab==="marketing"&&mkV!=="Seguidores"&&mkV!=="Feed")||(tab==="automatizaciones"&&auV==="Reporte"))?"":"none";
 }
 init();
 </script>
