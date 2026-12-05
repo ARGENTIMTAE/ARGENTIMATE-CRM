@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Argentimate Conector",
+  "version": "1.0.0",
+  "description": "Lleva los chats de Marketplace, WhatsApp Web e Instagram a la Bandeja de ARGENTIMATE OS. Solo lee: nunca envía mensajes.",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": [
+    "https://www.facebook.com/*",
+    "https://web.whatsapp.com/*",
+    "https://www.instagram.com/*",
+    "https://firestore.googleapis.com/*",
+    "https://identitytoolkit.googleapis.com/*",
+    "https://securetoken.googleapis.com/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.facebook.com/*", "https://web.whatsapp.com/*", "https://www.instagram.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": { "default_popup": "popup.html", "default_title": "Argentimate Conector" },
+  "icons": { "128": "icon128.png" }
+}

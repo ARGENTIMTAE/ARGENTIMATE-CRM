@@ -1,6 +1,6 @@
 /* Deja la app disponible sin internet. Los datos no pasan por acá: Firebase los guarda aparte. */
-const CACHE = 'argentimate-os-202611201600';
-const LOCAL = ['./', 'index.html', 'firebase-config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'argentimate-os-202612050700';
+const LOCAL = ['./', 'index.html', 'firebase-config.js', 'bandeja.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const CDN = [
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js',
   'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js',

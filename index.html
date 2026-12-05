@@ -358,6 +358,7 @@ label.secondary{display:inline-flex;align-items:center;cursor:pointer}
   <section class="view" id="v-marketing" hidden></section>
   <section class="view" id="v-automatizaciones" hidden></section>
   <section class="view" id="v-argenti" hidden></section>
+  <section class="view" id="v-bandeja" hidden></section>
   <section class="view" id="v-borradores" hidden></section>
 </div>
 <nav class="tabs" id="nav"><div class="in">
@@ -368,6 +369,7 @@ label.secondary{display:inline-flex;align-items:center;cursor:pointer}
   <button data-tab="borradores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/></svg>Borradores</button>
   <button data-tab="sellos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z"/></svg>Sellos</button>
   <button id="moreBtn" type="button" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>M&aacute;s</button>
+  <button data-tab="bandeja" class="mobx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/><path d="M8.5 11h7M8.5 14.5h4"/></svg>Bandeja<span class="bbadge" hidden></span></button>
   <button data-tab="argenti" class="mobx"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>Argenti IA</button>
   <button class="mobx" data-tab="clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.8a3.4 3.4 0 010 6.4M18 14.8c1.8.7 3 2.5 3.5 5.2"/></svg>Clientes</button>
   <button class="mobx" data-tab="caja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Caja</button>
@@ -3167,7 +3169,7 @@ vpr.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return
 
 /* ---------- navegación ---------- */
 function go(t){tab=t;$("#nav").classList.remove("open");$("#moreBtn").setAttribute("aria-expanded","false");document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.tab===t?"page":"false"));
-  ["inicio","ventas","nueva","clientes","sellos","productos","caja","finanzas","operaciones","cotizador","empresas","proveedores","marketing","automatizaciones","argenti","borradores"].forEach(v=>$("#v-"+v).hidden=v!==t);
+  ["inicio","ventas","nueva","clientes","sellos","productos","caja","finanzas","operaciones","cotizador","empresas","proveedores","marketing","automatizaciones","argenti","borradores","bandeja"].forEach(v=>$("#v-"+v).hidden=v!==t);
   $("#summary").hidden=t!=="ventas"&&t!=="clientes";delArm=null;renderAll();window.scrollTo({top:0})}
 document.querySelectorAll("nav.tabs button[data-tab]").forEach(b=>b.onclick=()=>go(b.dataset.tab));
 function shift(n){const [y,m]=month.split("-").map(Number);const d=new Date(y,m-1+n,1);month=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");renderAll()}
@@ -3184,6 +3186,7 @@ function renderAll(){renderSummary();
   if(tab==="automatizaciones"&&!(va.contains(document.activeElement)&&document.activeElement.matches("input,textarea,select")))renderAuto();
   if(tab==="argenti"&&!argBusy&&!(vg.contains(document.activeElement)&&document.activeElement.matches("input,textarea,select")))renderArgenti();
   actualizarBell();
+  if(tab==="bandeja"&&window.renderBandeja)window.renderBandeja();
   if(tab==="empresas"&&!(ve.contains(document.activeElement)&&document.activeElement.matches("input,textarea,select")))renderEmpresas();
   if(tab==="proveedores"&&!(vpr.contains(document.activeElement)&&document.activeElement.matches("input,textarea,select")))renderProveedores();
   if(tab==="operaciones"&&!(vo.contains(document.activeElement)&&document.activeElement.matches("input,textarea,select")))renderOperaciones();
@@ -3195,5 +3198,6 @@ function renderAll(){renderSummary();
 }
 init();
 </script>
+<script src="bandeja.js"></script>
 
 </body></html>

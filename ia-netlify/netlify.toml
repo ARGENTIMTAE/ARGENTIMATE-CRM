@@ -1,0 +1,5 @@
+# Función de IA de la Bandeja (opcional). Se publica como un sitio de Netlify aparte,
+# con "Base directory" = ia-netlify. La app sigue en GitHub Pages.
+[build]
+  publish = "."
+  functions = "netlify/functions"

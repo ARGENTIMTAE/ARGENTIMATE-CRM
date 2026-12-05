@@ -1,0 +1,1 @@
+{ "name": "argentimate-bandeja-ia", "private": true, "type": "module", "dependencies": { "@anthropic-ai/sdk": "latest" } }
