@@ -77,19 +77,23 @@ function prodsPara(texto){
 }
 const precioTxt=p=>{try{return `${p.nombre}: ${money(transfP(p))} en transferencia${p.precio?` (${money(p.precio)} con tarjeta)`:""}`}catch(_){return p.nombre}};
 function reglas(c){
-  const ult=(c.mensajes||[]).filter(m=>m.de==="cliente").slice(-3).map(m=>m.t).join(" ")||c.ultimo||"";
-  const t=N(ult+" "+(c.producto||"")), saludo=/hola|buen/.test(N(ult))&&!(c.mensajes||[]).some(m=>m.de==="nosotros")?"Holaa, como estas? ":"";
-  const ps=prodsPara((c.producto||"")+" "+ult);
+  const ms=c.mensajes||[];let i=ms.length;while(i>0&&ms[i-1].de==="cliente")i--;
+  const ult=(ms.length?ms.slice(i).map(m=>m.t).join(" "):"")||c.ultimo||"";
+  const t=N(ult), yaHablamos=ms.some(m=>m.de==="nosotros")||c.ultimoDe==="nosotros";
+  const saludo=/hola|buen/.test(t)&&!yaHablamos?"Holaa, como estas? ":"";
+  const ps=prodsPara(ult).length?prodsPara(ult):prodsPara(c.producto||"");
   const precios=ps.length?"\n\n"+ps.map(precioTxt).join("\n"):"";
-  if(/empresa|corporativ|logo|cantidad|unidades|por mayor|mayorista/.test(t))return `${saludo}Sii! Hacemos regalos empresariales personalizados con grabado láser. Te paso nuestro catálogo y el link: https://www.argentimate.com/regalos-empresariales\n\n¿Cuántas unidades estarías buscando y para qué fecha?`;
-  if(/grab|personaliz|nombre|frase/.test(t))return `${saludo}Sii! Para personalizar tenés dos opciones: nos decís con tus palabras lo que querés grabarle, o lo diseñás vos en la web (elegís "con grabado" y abajo aparece el botón "diseñar mi grabado"). Como prefieras!${precios}`;
+  if(c.canal==="marketplace"&&(/disponible/.test(t)||!t))return `Hola Si! tenemos muchos modelos disponibles, mandanos un mensajito por aca para pasarte todos nuestros modelos con sus precios 👇🏻 ${WA_LINK}`;
+  if(t.length<40&&/^(muchas )?gracias|^dale|^ok|^genial|^perfecto|^buenisimo|^jaja|^listo|^joya|^bueno/.test(t)&&!/\?/.test(t))return `Dale! Cualquier cosa nos escribís, estamos para ayudarte 🧉`;
+  if(/empresa|corporativ|logo|unidades|por mayor|mayorista/.test(t))return `${saludo}Sii! Hacemos regalos empresariales personalizados con grabado láser. Te paso nuestro catálogo y el link: https://www.argentimate.com/regalos-empresariales\n\n¿Cuántas unidades estarías buscando y para qué fecha?`;
+  if(/grab|personaliz/.test(t))return `${saludo}Sii! Para personalizar tenés dos opciones: nos decís con tus palabras lo que querés grabarle, o lo diseñás vos en la web (elegís "con grabado" y abajo aparece el botón "diseñar mi grabado"). Como prefieras!${precios}`;
   if(/retir|donde estan|direccion|ubicad|pasar a buscar/.test(t))return `Nuestro punto de retiro es en Corrientes 988, Rosario (es un edificio). Avisanos cuando estés por pasar así bajamos 🧉`;
   if(/envio|envian|mandan a|correo|llega a/.test(t))return `${saludo}Sii, hacemos envíos! Pasame tu ciudad o código postal y te digo el costo 🧉`;
   if(/pago|transfer|cuotas|tarjeta|alias|cbu/.test(t))return `En transferencia tenés un 25% de descuento, y con tarjeta hasta 3 cuotas sin interés. Si es tu primera compra en la web, con el código BIENVENIDA5 tenés un 5% más. ¿Cómo preferís abonar?`;
   if(/boca|river|central|newell|club|futbol|racing|independiente|san lorenzo/.test(t))return `${saludo}Sii! Tenemos muchos modelos de clubes. ¿De qué club buscabas?\n\nImperial de madera con virola de acero y aplique $26.000\nImperial de calabaza con virola de acero inoxidable y aplique de bronce $33.350\nImperial de calabaza con virola de alpaca y aplique de bronce $35.000\nImperial de calabaza Premium $60.000\n\nValores en transferencia.`;
-  if(/precio|cuanto|valor|sale|cuesta/.test(t)&&ps.length)return `${saludo}Te paso los valores:${precios}\n\n¿Querés que te mande el link para verlo?`;
+  if(ps.length)return `${saludo}Sii! Te paso los valores:${precios}\n\n¿Querés que te mande fotos o el link para verlo?`;
   if(c.canal==="marketplace")return `Hola Si! tenemos muchos modelos disponibles, mandanos un mensajito por aca para pasarte todos nuestros modelos con sus precios 👇🏻 ${WA_LINK}`;
-  return `${saludo}En qué te podemos ayudar? Te paso todos nuestros productos: https://www.argentimate.com/productos 🧉`;
+  return `${saludo||"Holaa! "}Contame qué estás buscando así te ayudo. Te paso todos nuestros productos: https://www.argentimate.com/productos 🧉`;
 }
 async function sugerir(c){
   cargando[c.id]=true;pintar();
