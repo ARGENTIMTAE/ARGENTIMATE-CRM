@@ -73,7 +73,9 @@ const guia=()=>cfg.guia||GUIA_BASE;
 const N=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 function prodsPara(texto){
   const t=N(texto),w=t.split(/[^a-z0-9ñ]+/).filter(x=>x.length>3);
-  return (typeof productos!=="undefined"?productos:[]).map(p=>{const n=N(p.nombre);return {p,s:w.filter(x=>n.includes(x)).length}}).filter(x=>x.s>=2).sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.p);
+  const tipos=["torpedo","camionero","imperial","termo","bombill","yerber","azucarer","matera","almohad","botella","vaso","set","kit","combo"];
+  const tipo=tipos.find(x=>t.includes(x));
+  return (typeof productos!=="undefined"?productos:[]).filter(p=>!tipo||N(p.nombre).includes(tipo)).map(p=>{const n=N(p.nombre);return {p,s:w.filter(x=>n.includes(x)).length}}).filter(x=>x.s>=2).sort((a,b)=>b.s-a.s).slice(0,3).map(x=>x.p);
 }
 const precioTxt=p=>{try{return `${p.nombre}: ${money(transfP(p))} en transferencia${p.precio?` (${money(p.precio)} con tarjeta)`:""}`}catch(_){return p.nombre}};
 function reglas(c){
